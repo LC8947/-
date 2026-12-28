@@ -5,34 +5,59 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>分享功能測試</title>
   <style>
-    body { margin: 0; padding: 24px; background: #121214; color: #f4f4f6; font: 18px/1.7 -apple-system, sans-serif; }
-    button { width: 100%; min-height: 60px; margin: 12px 0; border: 0; border-radius: 18px; background: #ffb95c; color: #2b1a02; font: 600 20px sans-serif; }
+    body { max-width: 520px; margin: 0 auto; padding: 24px; background: #121214; color: #f4f4f6; font: 18px/1.7 -apple-system, sans-serif; }
+    h1 { margin: 0; font-size: 26px; }
+    button { display: block; width: 100%; min-height: 60px; margin: 12px 0; border: 0; border-radius: 18px; background: #ffb95c; color: #2b1a02; font: 600 20px sans-serif; }
+    #device { font-weight: 600; }
     pre { white-space: pre-wrap; color: #a5a5b0; font: inherit; }
   </style>
 </head>
 <body>
   <h1>分享功能測試</h1>
-  <p>檔案內容是假資料，只用來確認手機能不能把兩個備份檔存到 Google Drive。</p>
-  <button type="button" id="share">分享兩個測試檔</button>
-  <pre id="log"></pre>
+  <p id="device"></p>
+  <p>檔案內容是假資料。請依序按下面的按鈕，再把最下方的結果截圖給我。</p>
+  <button type="button" data-files="0,1">1. 兩個檔案一起分享</button>
+  <button type="button" data-files="0">2. 只分享 JSON</button>
+  <button type="button" data-files="1">3. 只分享 CSV</button>
+  <button type="button" id="download">4. 改用下載</button>
+  <pre id="log" aria-live="polite"></pre>
   <script type="module">
     const log = document.getElementById('log');
     const say = (text) => (log.textContent += `${text}\n`);
+
+    const isPhone = /iPhone|iPad|Android/.test(navigator.userAgent);
+    document.getElementById('device').textContent = isPhone
+      ? '這台是手機，可以開始測試'
+      : '這台是電腦。請改用 iPhone 的 Safari 打開這一頁';
+
     const files = [
       new File([JSON.stringify({ test: '測試資料' })], '分享測試.json', { type: 'application/json' }),
       new File(['\uFEFF日期,金額,備註\r\n2026-12-21,150,測試牛肉麵\r\n'], '分享測試.csv', { type: 'text/csv' }),
     ];
-    const can = (list) => (navigator.canShare?.({ files: list }) ? '可以' : '不行');
-    say(`只分享 JSON：${can([files[0]])}`);
-    say(`只分享 CSV：${can([files[1]])}`);
-    say(`兩個一起分享：${can(files)}`);
-    document.getElementById('share').onclick = async () => {
-      try {
-        await navigator.share({ files });
-        say('分享選單已完成，請到 Google Drive 看看有沒有兩個檔案');
-      } catch (error) {
-        say(`沒有完成：${error.name}`);
+
+    for (const button of document.querySelectorAll('[data-files]')) {
+      button.onclick = async () => {
+        const list = button.dataset.files.split(',').map((i) => files[i]);
+        const name = button.textContent;
+        if (!navigator.canShare?.({ files: list })) return say(`${name}：不支援`);
+        try {
+          await navigator.share({ files: list });
+          say(`${name}：成功`);
+        } catch (error) {
+          say(error.name === 'AbortError' ? `${name}：你取消了` : `${name}：失敗（${error.name}：${error.message}）`);
+        }
+      };
+    }
+
+    document.getElementById('download').onclick = () => {
+      for (const file of files) {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = file.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
       }
+      say('4. 改用下載：已送出，請到「檔案」APP 的「下載項目」看有沒有兩個檔案');
     };
   </script>
 </body>
