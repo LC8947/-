@@ -23,8 +23,11 @@ export function toast(message) {
   toastTimer = setTimeout(() => box.classList.remove('show'), 2200);
 }
 
-/** 確認視窗，按下確認回傳 true */
-export function confirmDialog({ title, detail, confirmText }) {
+/**
+ * 確認視窗。預設有「取消」和確認兩個按鈕，按確認回傳 true、取消回傳 false。
+ * extra：多一個選項時給 { text, value }，按下回傳 value
+ */
+export function confirmDialog({ title, detail, confirmText, cancelText = '取消', extra }) {
   return new Promise((resolve) => {
     // 按下按鈕就直接結束，不等瀏覽器的 close 事件，因為它可能延遲
     const finish = (answer) => {
@@ -32,15 +35,31 @@ export function confirmDialog({ title, detail, confirmText }) {
       dialog.remove();
       resolve(answer);
     };
+    const button = (text, answer, style = '') =>
+      el('button', { type: 'button', class: `button ${style}`, onclick: () => finish(answer) }, text);
     const dialog = el('dialog', { 'aria-label': title, oncancel: () => finish(false) },
       el('p', { class: 'dialog-title' }, title),
       el('p', { class: 'muted' }, detail),
-      el('div', { class: 'dialog-buttons' },
-        el('button', { type: 'button', class: 'button', onclick: () => finish(false) }, '取消'),
-        el('button', { type: 'button', class: 'button danger', onclick: () => finish(true) }, confirmText)
+      el('div', { class: extra ? 'dialog-buttons stacked' : 'dialog-buttons' },
+        extra
+          ? [button(confirmText, true, 'danger'), button(extra.text, extra.value), button(cancelText, false)]
+          : [button(cancelText, false), button(confirmText, true, 'danger')]
       )
     );
     document.body.append(dialog);
     dialog.showModal();
   });
+}
+
+/** 左上角的返回按鈕 */
+export const backButton = (onclick) =>
+  el('button', { type: 'button', class: 'back', 'aria-label': '返回', onclick }, '‹');
+
+/** 二選一（或多選一）的切換按鈕。options 是 [{ value, text }] */
+export function segment(options, selected, onchange, label) {
+  return el('div', { class: 'segment', role: 'group', 'aria-label': label },
+    options.map(({ value, text }) =>
+      el('button', { type: 'button', 'aria-pressed': String(value === selected), onclick: () => value !== selected && onchange(value) }, text)
+    )
+  );
 }

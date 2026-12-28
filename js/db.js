@@ -1,8 +1,13 @@
 // 資料存取（IndexedDB）。資料只存在這支手機裡，不會上傳。
 
-import { DEFAULT_CATEGORIES } from './categories.js';
+import { DEFAULT_CATEGORIES, SUBSCRIPTION_ID } from './categories.js';
+import { monthOf } from './dates.js';
+import { cancelSubscription, createSubscription, linkSubscription } from './subscriptions.js';
 
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+
+/** 可以直接顯示給使用者看的錯誤 */
+export class UserError extends Error {}
 
 /** 把 IndexedDB 的 request 變成 Promise */
 const wait = (request) =>
@@ -19,63 +24,127 @@ const finished = (tx) =>
     tx.onabort = () => reject(tx.error);
   });
 
+/** 建立或升級資料庫。每一段只處理一次版本變動，舊資料會保留 */
+function upgrade(db, tx, oldVersion) {
+  if (oldVersion < 1) {
+    db.createObjectStore('records', { keyPath: 'id' });
+    const categories = db.createObjectStore('categories', { keyPath: 'id' });
+    DEFAULT_CATEGORIES.forEach((c) => categories.add(c));
+  }
+  if (oldVersion < 2) {
+    db.createObjectStore('budgets', { keyPath: 'month' });
+    const subscriptions = db.createObjectStore('subscriptions', { keyPath: 'id' });
+    // 第一階段記的「訂閱費」還沒有清單，先當作該月的單次訂閱
+    const records = tx.objectStore('records');
+    records.getAll().onsuccess = (event) => {
+      for (const record of event.target.result) {
+        if (record.categoryId !== SUBSCRIPTION_ID) continue;
+        const sub = createSubscription({
+          id: crypto.randomUUID(), name: record.note || '訂閱費', amount: record.amount, type: 'once',
+          month: monthOf(record.date), createdFrom: record.id, now: record.createdAt,
+        });
+        subscriptions.add(sub);
+        records.put({ ...record, note: sub.name, subscriptionId: sub.id });
+      }
+    };
+  }
+}
+
 /** 開啟資料庫。測試時傳入不同名稱，就不會動到真正的資料 */
 export async function openStore(name = 'ledger') {
   const request = indexedDB.open(name, DB_VERSION);
-  request.onupgradeneeded = (event) => {
-    const db = request.result;
-    if (event.oldVersion < 1) {
-      db.createObjectStore('records', { keyPath: 'id' });
-      const categories = db.createObjectStore('categories', { keyPath: 'id' });
-      DEFAULT_CATEGORIES.forEach((c) => categories.add(c));
-    }
-  };
+  request.onupgradeneeded = (event) => upgrade(request.result, request.transaction, event.oldVersion);
   const db = await wait(request);
   // 另一個分頁要升級資料庫時，讓出連線，避免卡住
   db.onversionchange = () => db.close();
 
-  const read = (store) => db.transaction(store).objectStore(store);
+  const getAll = (store) => wait(db.transaction(store).objectStore(store).getAll());
+
+  /** 在同一筆交易裡讀寫紀錄和訂閱費，兩邊不會只存到一半 */
+  async function write(work) {
+    const tx = db.transaction(['records', 'subscriptions'], 'readwrite');
+    const done = finished(tx);
+    const result = await work(tx.objectStore('records'), tx.objectStore('subscriptions'));
+    await done;
+    if (result instanceof UserError) throw result;
+    return result;
+  }
 
   return {
     async listCategories() {
-      const list = await wait(read('categories').getAll());
-      return list.sort((a, b) => a.order - b.order);
+      return (await getAll('categories')).sort((a, b) => a.order - b.order);
+    },
+    listRecords: () => getAll('records'),
+    getRecord: (id) => wait(db.transaction('records').objectStore('records').get(id)),
+    listBudgets: () => getAll('budgets'),
+    listSubscriptions: () => getAll('subscriptions'),
+
+    /** 一次讀取計算預算需要的全部資料 */
+    async loadAll() {
+      const [categories, records, budgets, subs] = await Promise.all([
+        this.listCategories(), this.listRecords(), this.listBudgets(), this.listSubscriptions(),
+      ]);
+      return { categories, records, budgets, subs };
     },
 
-    listRecords() {
-      return wait(read('records').getAll());
-    },
-
-    getRecord(id) {
-      return wait(read('records').get(id));
-    },
-
-    /** 有 id 是修改，沒有 id 是新增。回傳存好的紀錄 */
-    async saveRecord({ id, date, amount, categoryId, note }) {
+    /**
+     * 有 id 是修改，沒有 id 是新增。回傳存好的紀錄。
+     * 項目是「訂閱費」時會同時更新清單；subscriptionType 是新訂閱的類型
+     */
+    saveRecord({ id, date, amount, categoryId, note, subscriptionType = 'monthly' }) {
       const now = Date.now();
-      const tx = db.transaction('records', 'readwrite');
-      const store = tx.objectStore('records');
-      const done = finished(tx);
-      let old = null;
-      if (id) old = await wait(store.get(id));
-      const record = {
-        id: id ?? crypto.randomUUID(),
-        date,
-        amount,
-        categoryId,
-        note: note.trim(),
-        createdAt: old?.createdAt ?? now,
-        updatedAt: now,
-      };
-      store.put(record);
-      await done;
-      return record;
+      return write(async (recordStore, subStore) => {
+        const [records, subs] = await Promise.all([wait(recordStore.getAll()), wait(subStore.getAll())]);
+        const old = id ? records.find((r) => r.id === id) : null;
+        const record = {
+          id: id ?? crypto.randomUUID(), date, amount, categoryId, note: note.trim(),
+          subscriptionId: null, createdAt: old?.createdAt ?? now, updatedAt: now,
+        };
+
+        if (categoryId === SUBSCRIPTION_ID) {
+          const link = linkSubscription({
+            subs, records, record, old, type: subscriptionType, newId: crypto.randomUUID(), now,
+          });
+          if (link.error) return new UserError(link.error);
+          record.subscriptionId = link.subscription.id;
+          if (link.changed) subStore.put(link.subscription);
+        }
+
+        // 這筆不再屬於原本的訂閱（例如選錯項目後改掉）：由它建立的清單項目一起取消
+        const previous = subs.find((s) => s.id === old?.subscriptionId);
+        const usedByOthers = records.some((r) => r.id !== id && r.subscriptionId === previous?.id);
+        if (previous && previous.id !== record.subscriptionId && previous.createdFrom === id && !usedByOthers) {
+          subStore.put({ ...cancelSubscription(previous, previous.startMonth), updatedAt: now });
+        }
+
+        recordStore.put(record);
+        return record;
+      });
     },
 
-    async deleteRecord(id) {
-      const tx = db.transaction('records', 'readwrite');
+    /** 刪除紀錄。cancelFrom 有給月份時，同時從那個月起取消對應的訂閱 */
+    deleteRecord(id, { cancelFrom } = {}) {
+      return write(async (recordStore, subStore) => {
+        const record = await wait(recordStore.get(id));
+        if (cancelFrom && record?.subscriptionId) {
+          const sub = await wait(subStore.get(record.subscriptionId));
+          if (sub) subStore.put({ ...cancelSubscription(sub, cancelFrom), updatedAt: Date.now() });
+        }
+        recordStore.delete(id);
+      });
+    },
+
+    async saveBudget(month, amount) {
+      const tx = db.transaction('budgets', 'readwrite');
       const done = finished(tx);
-      tx.objectStore('records').delete(id);
+      tx.objectStore('budgets').put({ month, amount, updatedAt: Date.now() });
+      await done;
+    },
+
+    async saveSubscription(sub) {
+      const tx = db.transaction('subscriptions', 'readwrite');
+      const done = finished(tx);
+      tx.objectStore('subscriptions').put({ ...sub, updatedAt: Date.now() });
       await done;
     },
 

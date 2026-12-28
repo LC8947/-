@@ -77,7 +77,7 @@ h2 { font-size: 16px; color: var(--muted); }
   background: var(--bg);
 }
 #nav a {
-  flex: 0 1 180px;
+  flex: 0 1 160px;
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -95,9 +95,9 @@ h2 { font-size: 16px; color: var(--muted); }
 }
 
 /* 首頁大數字 */
-.hero { padding: 20px 0 32px; }
+.hero { padding: 16px 0 28px; }
 .hero h1 { font-size: 20px; }
-.hero-number { font-size: clamp(56px, 22vw, 92px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.hero-number { margin-bottom: 8px; font-size: clamp(56px, 22vw, 92px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
 
 /* 紀錄列 */
 .row {
@@ -153,6 +153,9 @@ h2 { font-size: 16px; color: var(--muted); }
 .pick:active { background: var(--card-active); }
 .pick .tile { width: 80px; height: 80px; }
 
+.helper { display: grid; gap: 10px; }
+.helper:empty { display: none; }
+
 .entry {
   display: flex;
   flex-direction: column;
@@ -184,6 +187,7 @@ h2 { font-size: 16px; color: var(--muted); }
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; max-width: 240px; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--card-active); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto; }
 .keypad button { min-height: 54px; border-radius: 14px; background: var(--card); font-size: 26px; }
@@ -216,6 +220,52 @@ dialog {
 dialog::backdrop { background: rgb(0 0 0 / .65); }
 .dialog-title { font-size: 21px; font-weight: 600; margin-bottom: 8px; }
 .dialog-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
+.dialog-buttons.stacked { grid-template-columns: 1fr; }
+
+/* 首頁的預算資訊 */
+.notice { margin-top: 12px; padding: 12px 16px; border-radius: 14px; background: #3a1b1a; color: var(--danger); font-weight: 600; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+.card { padding: 14px 16px; border-radius: 16px; background: var(--card); }
+.stats .card { display: grid; }
+.stats strong { font-size: 24px; font-weight: 600; }
+
+/* 共用小元件 */
+.grow { flex: 1; }
+.gap-top { margin-top: 24px; }
+.accent-text { color: var(--accent); }
+.text-link { display: grid; place-items: center; min-width: 56px; min-height: 44px; color: var(--accent); text-decoration: none; }
+.segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--card); }
+.segment button { min-height: 44px; border-radius: 11px; color: var(--muted); }
+.segment button[aria-pressed="true"] { background: #3a3a42; color: var(--text); font-weight: 600; }
+.page > .segment { margin-bottom: 14px; }
+
+/* 預算頁 */
+.title-row { display: flex; align-items: flex-start; justify-content: space-between; }
+.big-number { font-size: clamp(44px, 16vw, 64px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.bar-chart { display: flex; height: 14px; margin: 12px 0 18px; border-radius: 7px; overflow: hidden; background: #33333a; }
+.bar-chart .sub, .dot.sub { background: #b5a9f8; }
+.bar-chart .spent, .dot.spent { background: #f4f4f6; }
+.bar-chart .planned, .dot.planned { background: var(--accent); }
+.dot { display: inline-block; width: 12px; height: 12px; margin-right: 10px; border-radius: 3px; }
+.lines { padding-block: 4px; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
+.lines .line { min-height: 48px; }
+.history { padding: 14px 0; }
+
+/* 行事曆 */
+.month-head { display: flex; align-items: center; justify-content: space-between; }
+.month-head h1 { font-size: 21px; font-weight: 600; }
+.arrow { width: 52px; height: 48px; font-size: 32px; line-height: 1; }
+.month-total { display: flex; justify-content: center; gap: 20px; margin-bottom: 10px; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.cell { height: 54px; padding: 4px 0; border: 1.5px solid transparent; border-radius: 11px; font-size: 17px; line-height: 1.3; }
+.cell small { display: block; min-height: 16px; color: var(--muted); font-size: 12px; }
+.cell.planned { border: 1.5px dashed var(--accent); }
+.cell.planned small { color: var(--accent); }
+.cell[aria-pressed="true"] { background: #3a3a42; }
+.cell.today { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.cell.today small { color: var(--on-accent); font-weight: 400; }
+.cell.today[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 
 /* 較矮的螢幕（iPhone SE、有網址列的 Safari）：縮小間距，讓「儲存」不用捲動就按得到 */
 @media (max-height: 700px) {
@@ -223,6 +273,8 @@ dialog::backdrop { background: rgb(0 0 0 / .65); }
   .entry .amount { font-size: 44px; }
   .entry .field { min-height: 46px; }
   .entry .chip { min-height: 40px; }
+  .entry .segment button { min-height: 38px; }
+  .helper { gap: 6px; }
   .entry .keypad { gap: 6px; }
   .entry .keypad button { min-height: 44px; }
   .entry .button { min-height: 50px; padding-block: 10px; }

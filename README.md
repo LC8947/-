@@ -11,7 +11,9 @@
 | `css/style.css` | 外觀 |
 | `js/main.js` | 進入點，切換畫面 |
 | `js/views/` | 各個畫面 |
-| `js/records.js`、`js/dates.js` | 計算、檢查、日期 |
+| `js/budget.js` | 預算與每日餐費的公式 |
+| `js/subscriptions.js` | 訂閱費清單的規則 |
+| `js/records.js`、`js/dates.js` | 紀錄的檢查與搜尋、日期 |
 | `js/db.js` | 讀寫資料 |
 | `js/categories.js`、`js/icons.js` | 初始項目、圖示 |
 | `tests/` | 測試 |

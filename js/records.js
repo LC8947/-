@@ -26,6 +26,12 @@ export function formatAmount(amount) {
   return String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+/** 行事曆格子用的短金額：123456 → '12.3萬' */
+export function compactAmount(amount) {
+  if (amount < 100_000) return formatAmount(amount);
+  return `${Math.floor(amount / 1000) / 10}萬`;
+}
+
 export function sumAmount(records) {
   return records.reduce((sum, r) => sum + r.amount, 0);
 }
@@ -49,7 +55,7 @@ export function groupByDate(records) {
 }
 
 // 全形、半形、大小寫視為相同
-const normalize = (text) => text.normalize('NFKC').toLowerCase().trim();
+export const normalize = (text) => text.normalize('NFKC').toLowerCase().trim();
 
 /** 搜尋備註；用空白分開多個關鍵字時，每個都要符合 */
 export function searchByNote(records, query) {

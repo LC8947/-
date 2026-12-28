@@ -4,7 +4,7 @@ import { confirmDialog } from '../js/dom.js';
 import {
   formatAmount, groupByDate, pressKey, recentNotes, searchByNote, sortNewestFirst, validateRecord,
 } from '../js/records.js';
-import { equal, run, test } from './harness.js';
+import { equal, resetDb, TEST_DB as DB, test, withStore } from './harness.js';
 
 const TODAY = '2026-12-21';
 const rec = (id, date, amount, categoryId = 'food', note = '', createdAt = id) =>
@@ -93,25 +93,6 @@ test('最近備註：只列同項目、不重複、最近的在前、有數量�
 });
 
 // ── 資料庫（用獨立的測試資料庫，不會動到真正的紀錄）──
-const DB = 'ledger-test';
-const resetDb = () =>
-  new Promise((resolve, reject) => {
-    const request = indexedDB.deleteDatabase(DB);
-    request.onsuccess = resolve;
-    request.onerror = () => reject(request.error);
-    // 剛關閉的連線要等讀取結束才會放開，所以短暫的 blocked 是正常的；超過 3 秒才算失敗
-    setTimeout(() => reject(new Error('測試資料庫被其他分頁占用')), 3000);
-  });
-const withStore = (fn) => async () => {
-  await resetDb();
-  const store = await openStore(DB);
-  try {
-    await fn(store);
-  } finally {
-    store.close();
-    await resetDb();
-  }
-};
 const input = { date: TODAY, amount: 150, categoryId: 'food', note: '牛肉麵' };
 
 test('第一次開啟有六個項目，只有飲食和手搖算餐費', withStore(async (store) => {
@@ -165,5 +146,3 @@ test('確認視窗：取消回傳 false、確認回傳 true，並且立刻關閉
     equal(await answer, expected);
   }
 });
-
-run();

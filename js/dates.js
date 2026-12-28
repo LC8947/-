@@ -45,3 +45,31 @@ export function formatDate(key, today = todayKey()) {
   const year = key.slice(0, 4) === today.slice(0, 4) ? '' : `${date.getFullYear()} 年 `;
   return `${year}${date.getMonth() + 1} 月 ${date.getDate()} 日 週${WEEKDAYS[date.getDay()]}`;
 }
+
+// ── 月份，格式為 'YYYY-MM' ──
+
+/** '2026-12-21' → '2026-12' */
+export const monthOf = (dateKey) => dateKey.slice(0, 7);
+
+export function addMonths(month, count) {
+  const date = parseDateKey(`${month}-01`);
+  date.setMonth(date.getMonth() + count);
+  return monthOf(toDateKey(date));
+}
+
+export function daysInMonth(month) {
+  return Number(addDays(`${addMonths(month, 1)}-01`, -1).slice(8));
+}
+
+/** '12 月'；不是今年時加上年份 */
+export function formatMonth(month, today = todayKey()) {
+  const [year, m] = month.split('-').map(Number);
+  return `${year === Number(today.slice(0, 4)) ? '' : `${year} 年 `}${m} 月`;
+}
+
+/** 月曆格子：前面用 null 補到星期日開始，後面接每一天的日期 */
+export function monthGrid(month) {
+  const blanks = parseDateKey(`${month}-01`).getDay();
+  const days = Array.from({ length: daysInMonth(month) }, (_, i) => `${month}-${pad(i + 1)}`);
+  return [...Array(blanks).fill(null), ...days];
+}
