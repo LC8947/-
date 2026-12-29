@@ -3,6 +3,9 @@
 /** 「訂閱費」項目的 id。記在這個項目的帳會連到訂閱費清單 */
 export const SUBSCRIPTION_ID = 'subscription';
 
+/** 收入不在項目清單裡，固定用這一個。收入存在獨立的資料表，不會被當成支出 */
+export const INCOME = { id: 'income', name: '收入', icon: 'income', color: 'green' };
+
 export const DEFAULT_CATEGORIES = [
   { id: 'food', name: '飲食', icon: 'food', color: 'amber', isMeal: true },
   { id: 'drink', name: '手搖', icon: 'drink', color: 'teal', isMeal: true },

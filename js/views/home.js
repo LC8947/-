@@ -3,7 +3,7 @@
 import { dailyMeal } from '../budget.js';
 import { formatDate, todayKey } from '../dates.js';
 import { el } from '../dom.js';
-import { formatAmount, sortNewestFirst, sumAmount } from '../records.js';
+import { formatAmount, sortNewestFirst, totals } from '../records.js';
 import { rowMaker } from './record-row.js';
 
 export async function homeView({ store, go }) {
@@ -11,7 +11,7 @@ export async function homeView({ store, go }) {
   const data = await store.loadAll();
   const mealIds = new Set(data.categories.filter((c) => c.isMeal).map((c) => c.id));
   const meal = dailyMeal({ ...data, today, mealIds });
-  const records = sortNewestFirst(data.records.filter((r) => r.date === today));
+  const records = sortNewestFirst([...data.records, ...data.incomes].filter((r) => r.date === today));
   const row = rowMaker(data, (r) => go(`#/edit/${r.id}`));
 
   return el('div', { class: 'page with-cta' },
@@ -49,7 +49,7 @@ function hero(meal) {
 function noBudget(records) {
   return el('section', { class: 'hero' },
     el('h1', {}, '今天已花'),
-    el('p', { class: 'hero-number' }, formatAmount(sumAmount(records))),
+    el('p', { class: 'hero-number' }, formatAmount(totals(records).expense)),
     el('p', { class: 'muted' }, '設定本月預算後，這裡會顯示今天還可以花多少餐費。'),
     el('a', { class: 'button gap-top', href: '#/budget/edit' }, '設定本月預算')
   );

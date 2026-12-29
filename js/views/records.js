@@ -2,8 +2,8 @@
 
 import { formatDate, relativeLabel } from '../dates.js';
 import { el, segment } from '../dom.js';
-import { formatAmount, groupByDate, searchByNote } from '../records.js';
-import { rowMaker } from './record-row.js';
+import { groupByDate, searchByNote } from '../records.js';
+import { dayTotal, rowMaker } from './record-row.js';
 
 /** 清單和行事曆的切換，兩個畫面共用 */
 export const modeSwitch = (current, go) =>
@@ -12,6 +12,7 @@ export const modeSwitch = (current, go) =>
 
 export async function recordsView({ store, go, remember }) {
   const data = await store.loadAll();
+  const items = [...data.records, ...data.incomes];
 
   // 從編輯頁返回時，保留剛才的搜尋文字和捲動位置
   const search = el('input', {
@@ -34,10 +35,10 @@ export async function recordsView({ store, go, remember }) {
   });
 
   function update() {
-    const groups = groupByDate(searchByNote(data.records, search.value));
+    const groups = groupByDate(searchByNote(items, search.value));
     if (groups.length === 0) {
       list.replaceChildren(
-        el('p', { class: 'muted empty' }, data.records.length ? '找不到符合的備註' : '還沒有任何紀錄')
+        el('p', { class: 'muted empty' }, items.length ? '找不到符合的備註' : '還沒有任何紀錄')
       );
       return;
     }
@@ -47,7 +48,7 @@ export async function recordsView({ store, go, remember }) {
         return el('section', { class: 'day' },
           el('h2', { class: 'day-head' },
             el('span', {}, formatDate(g.date), label ? el('span', { class: 'tag' }, label) : null),
-            el('span', {}, formatAmount(g.total))
+            dayTotal(g.records)
           ),
           g.records.map(row)
         );

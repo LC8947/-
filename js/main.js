@@ -35,14 +35,14 @@ function back(fallback = '#/') {
 
 /** tab 有值的是主要畫面，會顯示底部選單 */
 function match(hash) {
-  const [, page = '', param] = hash.split('/');
+  const [, page = '', param, extra] = hash.split('/');
   switch (page) {
     case 'add': return { view: addView, param };
     case 'edit': return { view: editView, param };
     case 'records': return { view: recordsView, tab: '#/records' };
     case 'calendar': return { view: calendarView, tab: '#/records' };
     case 'budget':
-      return param === 'edit' ? { view: budgetEditView } : { view: budgetView, tab: '#/budget' };
+      return param === 'edit' ? { view: budgetEditView, param: extra } : { view: budgetView, tab: '#/budget' };
     case 'subscriptions':
       return param ? { view: subscriptionEditView, param } : { view: subscriptionsView };
     default: return { view: homeView, tab: '#/' };

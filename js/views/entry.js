@@ -1,13 +1,16 @@
 // 記一筆與編輯共用的畫面：選項目 → 輸入金額、備註、日期 → 儲存。
+// 切換到「收入」時，內容換成 income.js 的畫面。
 
 import { SUBSCRIPTION_ID } from '../categories.js';
-import { formatDate, monthOf, parseDateKey, relativeLabel, todayKey } from '../dates.js';
+import { formatDate, monthOf, parseDateKey, todayKey } from '../dates.js';
 import { requestPersistence, UserError } from '../db.js';
 import { backButton, confirmDialog, el, segment, toast } from '../dom.js';
 import { iconTile } from '../icons.js';
-import { formatAmount, MAX_NOTE_LENGTH, recentNotes, validateRecord } from '../records.js';
+import { formatAmount, recentNotes, validateRecord } from '../records.js';
 import { findSubscription, isActive, priceIn, subscriptionLines } from '../subscriptions.js';
 import { amountPad } from './amount-pad.js';
+import { chip, chips, dateField, textField } from './fields.js';
+import { incomeForm } from './income.js';
 import { TYPES } from './subscriptions.js';
 
 /** 新增一筆。date 是從行事曆點進來的日期 */
@@ -16,12 +19,18 @@ export const addView = (ctx, date) => entryView(ctx, null, date);
 export async function editView(ctx, id) {
   const record = await ctx.store.getRecord(id);
   if (record) return entryView(ctx, record);
+  const income = await ctx.store.getIncome(id);
+  if (income) {
+    const { incomes } = await ctx.store.loadAll();
+    return el('div', { class: 'page entry' }, incomeForm(ctx, { editing: income, incomes }));
+  }
   ctx.go('#/', { replace: true });
   return el('div');
 }
 
-async function entryView({ store, back }, editing, startDate) {
-  const { categories, records, subs } = await store.loadAll();
+async function entryView(ctx, editing, startDate) {
+  const { store, back } = ctx;
+  const { categories, records, subs, incomes } = await store.loadAll();
   const state = {
     categoryId: editing?.categoryId ?? null,
     amount: editing?.amount ?? 0,
@@ -34,11 +43,20 @@ async function entryView({ store, back }, editing, startDate) {
 
   const nameOf = (id) => categories.find((c) => c.id === id).name;
 
+  const kindSwitch = (current) =>
+    segment([{ value: 'expense', text: '支出' }, { value: 'income', text: '收入' }], current,
+      (kind) => (kind === 'income' ? showIncome() : showPicker()), '支出或收入');
+
+  function showIncome() {
+    page.replaceChildren(...incomeForm(ctx, { date: state.date, incomes, kindSwitch: kindSwitch('income') }));
+    window.scrollTo(0, 0);
+  }
+
   function showPicker() {
     page.replaceChildren(
       el('header', { class: 'bar' },
         backButton(() => (state.categoryId ? showForm() : back())),
-        el('h1', {}, '花在哪裡？')
+        editing ? el('h1', {}, '花在哪裡？') : kindSwitch('expense')
       ),
       el('div', { class: 'grid' },
         categories
@@ -63,41 +81,17 @@ async function entryView({ store, back }, editing, startDate) {
     const isSubscription = category.id === SUBSCRIPTION_ID;
     const pad = amountPad(state.amount, (value) => (state.amount = value));
 
-    const dateText = el('span');
-    const date = el('input', {
-      type: 'date',
-      class: 'date',
-      'aria-label': '日期',
-      value: state.date,
-      onchange: () => {
-        // iPhone 的日期選單可以按「清除」，這時回到今天
-        state.date = parseDateKey(date.value) ? date.value : todayKey();
-        date.value = state.date;
-        drawDate();
-        drawHelper();
-      },
+    const date = dateField(state.date, (value) => {
+      state.date = value;
+      drawHelper();
     });
-    const drawDate = () => {
-      const label = relativeLabel(state.date);
-      dateText.replaceChildren('日期', label ? el('span', { class: 'tag' }, label) : '');
-    };
-
-    const note = el('input', {
-      type: 'text',
-      class: 'field',
-      placeholder: isSubscription ? '訂閱的名稱' : '哪一家店的什麼？',
-      'aria-label': isSubscription ? '訂閱的名稱' : '備註',
-      maxlength: MAX_NOTE_LENGTH,
-      autocomplete: 'off',
-      enterkeyhint: 'done',
+    const note = textField({
       value: state.note,
-      oninput: () => {
-        state.note = note.value;
+      placeholder: isSubscription ? '訂閱的名稱' : '哪一家店的什麼？',
+      label: isSubscription ? '訂閱的名稱' : '備註',
+      oninput: (text) => {
+        state.note = text;
         if (isSubscription) drawHelper();
-      },
-      onkeydown: (e) => {
-        // isComposing：注音選字時按 Enter 不算完成
-        if (e.key === 'Enter' && !e.isComposing) note.blur();
       },
     });
     const setNote = (text) => {
@@ -154,20 +148,15 @@ async function entryView({ store, back }, editing, startDate) {
         editing ? el('button', { type: 'button', class: 'text-button danger-text', onclick: remove }, '刪除') : ''
       ),
       pad.display,
-      el('label', { class: 'date-row' }, dateText, date),
+      date,
       note,
       helper,
       pad.keypad,
       el('button', { type: 'button', class: 'button primary', onclick: save }, '儲存')
     );
-    drawDate();
     drawHelper();
     window.scrollTo(0, 0);
   }
-
-  const chips = (label, items) => el('div', { class: 'chips', role: 'group', 'aria-label': label }, items);
-  const chip = (text, onclick, selected = false) =>
-    el('button', { type: 'button', class: 'chip', 'aria-pressed': selected ? 'true' : undefined, onclick }, text);
 
   async function save() {
     if (saving) return;

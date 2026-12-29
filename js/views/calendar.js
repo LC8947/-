@@ -2,8 +2,8 @@
 
 import { addMonths, formatDate, monthGrid, monthOf, relativeLabel, todayKey } from '../dates.js';
 import { el } from '../dom.js';
-import { compactAmount, formatAmount, sortNewestFirst, sumAmount } from '../records.js';
-import { rowMaker } from './record-row.js';
+import { compactAmount, formatAmount, sortNewestFirst, totals } from '../records.js';
+import { dayTotal, rowMaker } from './record-row.js';
 import { modeSwitch } from './records.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -28,10 +28,10 @@ export async function calendarView({ store, go, remember }) {
   };
 
   function draw() {
-    const records = data.records.filter((r) => monthOf(r.date) === month);
+    const records = [...data.records, ...data.incomes].filter((r) => monthOf(r.date) === month);
     const byDay = groupByDay(records);
-    const spent = sumAmount(records.filter((r) => r.date <= today));
-    const planned = sumAmount(records.filter((r) => r.date > today));
+    const past = totals(records.filter((r) => r.date <= today));
+    const future = totals(records.filter((r) => r.date > today));
     const [year, m] = month.split('-').map(Number);
 
     body.replaceChildren(
@@ -41,8 +41,10 @@ export async function calendarView({ store, go, remember }) {
         el('button', { type: 'button', class: 'arrow', 'aria-label': '下個月', onclick: () => move(1) }, '›')
       ),
       el('p', { class: 'month-total' },
-        el('span', { class: 'muted' }, `已花 ${formatAmount(spent)}`),
-        el('span', { class: 'accent-text' }, `預定 ${formatAmount(planned)}`)
+        el('span', { class: 'muted' }, `已花 ${formatAmount(past.expense)}`),
+        el('span', { class: 'accent-text' }, `預定 ${formatAmount(future.expense)}`),
+        past.income ? el('span', { class: 'income-text' }, `收入 ＋${formatAmount(past.income)}`) : null,
+        future.income ? el('span', { class: 'income-text' }, `預定收入 ＋${formatAmount(future.income)}`) : null
       ),
       el('div', { class: 'calendar' },
         WEEK.map((w) => el('span', { class: 'muted small', 'aria-hidden': 'true' }, w)),
@@ -52,21 +54,30 @@ export async function calendarView({ store, go, remember }) {
     );
   }
 
-  function cell(day, records) {
-    const total = records ? sumAmount(records) : 0;
+  function cell(day, records = []) {
+    const { expense, income } = totals(records);
+    const future = day > today;
     const classes = ['cell'];
     if (day === today) classes.push('today');
-    if (day > today && records) classes.push('planned');
+    if (future && records.length) classes.push('planned');
+    if (!expense && income) classes.push('income-only');
+    const spoken = [
+      formatDate(day),
+      expense && `${future ? '預定' : '花了'} ${formatAmount(expense)} 元`,
+      income && `${future ? '預定收入' : '收入'} ${formatAmount(income)} 元`,
+    ].filter(Boolean).join('，');
     return el('button', {
       type: 'button',
       class: classes.join(' '),
       'aria-pressed': String(day === selected),
-      'aria-label': `${formatDate(day)}${records ? `，${day > today ? '預定' : '花了'} ${formatAmount(total)} 元` : ''}`,
+      'aria-label': spoken,
       onclick: () => {
         selected = day;
         draw();
       },
-    }, String(Number(day.slice(8))), el('small', {}, records ? compactAmount(total) : ''));
+    }, String(Number(day.slice(8))), 
+      expense ? el('small', {}, compactAmount(expense)) : null,
+      income ? el('small', { class: 'plus' }, `+${compactAmount(income, 10_000)}`) : null);
   }
 
   function dayDetail(day, records) {
@@ -74,7 +85,7 @@ export async function calendarView({ store, go, remember }) {
     return el('section', { class: 'day' },
       el('h2', { class: 'day-head' },
         el('span', {}, formatDate(day), label ? el('span', { class: 'tag' }, label) : null),
-        el('span', {}, records.length ? formatAmount(sumAmount(records)) : '')
+        dayTotal(records)
       ),
       records.length ? sortNewestFirst(records).map(row) : el('p', { class: 'muted empty' }, '這天沒有紀錄'),
       el('button', { type: 'button', class: 'button', onclick: () => leave(`#/add/${day}`) }, '＋ 在這天記一筆')

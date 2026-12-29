@@ -2,7 +2,7 @@ import { addDays, formatDate, parseDateKey, relativeLabel, toDateKey } from '../
 import { openStore } from '../js/db.js';
 import { confirmDialog } from '../js/dom.js';
 import {
-  formatAmount, groupByDate, pressKey, recentNotes, searchByNote, sortNewestFirst, validateRecord,
+  formatAmount, groupByDate, pressKey, recentNotes, searchByNote, sortNewestFirst, totals, validateRecord,
 } from '../js/records.js';
 import { equal, resetDb, TEST_DB as DB, test, withStore } from './harness.js';
 
@@ -62,7 +62,7 @@ test('存檔前檢查：項目、金額、日期', () => {
 test('紀錄依日期分組並加總，新的在前', () => {
   const groups = groupByDate([rec(1, '2026-12-20', 65), rec(2, TODAY, 600), rec(3, '2026-12-25', 800), rec(4, TODAY, 150)]);
   equal(
-    groups.map((g) => [g.date, g.total, g.records.map((r) => r.id)]),
+    groups.map((g) => [g.date, totals(g.records).expense, g.records.map((r) => r.id)]),
     [['2026-12-25', 800, [3]], [TODAY, 750, [4, 2]], ['2026-12-20', 65, [1]]]
   );
 });

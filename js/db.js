@@ -1,10 +1,10 @@
 // 資料存取（IndexedDB）。資料只存在這支手機裡，不會上傳。
 
-import { DEFAULT_CATEGORIES, SUBSCRIPTION_ID } from './categories.js';
+import { DEFAULT_CATEGORIES, INCOME, SUBSCRIPTION_ID } from './categories.js';
 import { monthOf } from './dates.js';
 import { cancelSubscription, createSubscription, linkSubscription } from './subscriptions.js';
 
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 /** 可以直接顯示給使用者看的錯誤 */
 export class UserError extends Error {}
@@ -48,6 +48,7 @@ function upgrade(db, tx, oldVersion) {
       }
     };
   }
+  if (oldVersion < 3) db.createObjectStore('incomes', { keyPath: 'id' });
 }
 
 /** 開啟資料庫。測試時傳入不同名稱，就不會動到真正的資料 */
@@ -59,6 +60,15 @@ export async function openStore(name = 'ledger') {
   db.onversionchange = () => db.close();
 
   const getAll = (store) => wait(db.transaction(store).objectStore(store).getAll());
+
+  /** 單一資料表的讀寫。work 可以先讀再寫 */
+  async function change(name, work) {
+    const tx = db.transaction(name, 'readwrite');
+    const done = finished(tx);
+    const result = await work(tx.objectStore(name));
+    await done;
+    return result;
+  }
 
   /** 在同一筆交易裡讀寫紀錄和訂閱費，兩邊不會只存到一半 */
   async function write(work) {
@@ -78,13 +88,16 @@ export async function openStore(name = 'ledger') {
     getRecord: (id) => wait(db.transaction('records').objectStore('records').get(id)),
     listBudgets: () => getAll('budgets'),
     listSubscriptions: () => getAll('subscriptions'),
+    listIncomes: () => getAll('incomes'),
+    getIncome: (id) => wait(db.transaction('incomes').objectStore('incomes').get(id)),
 
     /** 一次讀取計算預算需要的全部資料 */
     async loadAll() {
-      const [categories, records, budgets, subs] = await Promise.all([
+      const [categories, records, budgets, subs, incomes] = await Promise.all([
         this.listCategories(), this.listRecords(), this.listBudgets(), this.listSubscriptions(),
+        this.listIncomes(),
       ]);
-      return { categories, records, budgets, subs };
+      return { categories, records, budgets, subs, incomes };
     },
 
     /**
@@ -134,19 +147,33 @@ export async function openStore(name = 'ledger') {
       });
     },
 
-    async saveBudget(month, amount) {
-      const tx = db.transaction('budgets', 'readwrite');
-      const done = finished(tx);
-      tx.objectStore('budgets').put({ month, amount, updatedAt: Date.now() });
-      await done;
+    /** onlyThisMonth：只改這個月，之後的月份維持原本的金額 */
+    saveBudget(month, amount, { onlyThisMonth = false } = {}) {
+      return change('budgets', async (budgets) => {
+        const old = await wait(budgets.get(month));
+        const value = onlyThisMonth ? { ...old, only: amount } : { amount };
+        budgets.put({ ...value, month, updatedAt: Date.now() });
+      });
     },
 
-    async saveSubscription(sub) {
-      const tx = db.transaction('subscriptions', 'readwrite');
-      const done = finished(tx);
-      tx.objectStore('subscriptions').put({ ...sub, updatedAt: Date.now() });
-      await done;
+    saveSubscription: (sub) =>
+      change('subscriptions', (subs) => void subs.put({ ...sub, updatedAt: Date.now() })),
+
+    /** 有 id 是修改，沒有 id 是新增。toBudget：要不要加進那個月的預算 */
+    saveIncome({ id, date, amount, note, toBudget }) {
+      const now = Date.now();
+      return change('incomes', async (incomes) => {
+        const old = id ? await wait(incomes.get(id)) : null;
+        const income = {
+          id: id ?? crypto.randomUUID(), date, amount, categoryId: INCOME.id, note: note.trim(),
+          toBudget: Boolean(toBudget), createdAt: old?.createdAt ?? now, updatedAt: now,
+        };
+        incomes.put(income);
+        return income;
+      });
     },
+
+    deleteIncome: (id) => change('incomes', (incomes) => void incomes.delete(id)),
 
     close() {
       db.close();

@@ -18,6 +18,8 @@ const ICONS = {
   subscription: `<path ${FILL} d="M8 19v-3a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v3z"/>
     <rect x="8" y="11" width="32" height="30" rx="5"/>
     <path d="M8 19h32M16 7v7M32 7v7M30 28.500a6.200 6.200 0 1 0-1.200 5M30.600 24v4.600H26"/>`,
+  income: `<path ${FILL} d="M18 15.500h12c6 5 10 10.500 10 16.500a8.500 8.500 0 0 1-8.500 8.500h-15A8.500 8.500 0 0 1 8 32c0-6 4-11.500 10-16.500z"/>
+    <path d="M18 15.500 14.500 8l5.200 1.800L24 7l4.300 2.800L33.500 8 30 15.500M24 22.500v11M18.500 28h11"/>`,
   other: `<rect ${FILL} x="10" y="10" width="12" height="12" rx="3"/>
     <circle cx="32" cy="16" r="6"/><circle cx="16" cy="32" r="6"/>
     <rect ${FILL} x="26" y="26" width="12" height="12" rx="3"/>`,

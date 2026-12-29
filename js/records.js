@@ -1,5 +1,6 @@
 // 紀錄的計算與檢查。這裡只有純函式，不碰畫面和資料庫，方便測試。
 
+import { INCOME } from './categories.js';
 import { parseDateKey } from './dates.js';
 
 export const MAX_AMOUNT = 9_999_999;
@@ -26,14 +27,24 @@ export function formatAmount(amount) {
   return String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** 行事曆格子用的短金額：123456 → '12.3萬' */
-export function compactAmount(amount) {
-  if (amount < 100_000) return formatAmount(amount);
+/** 行事曆格子用的短金額：123456 → '12.3萬'。limit 以上才縮短 */
+export function compactAmount(amount, limit = 100_000) {
+  if (amount < limit) return formatAmount(amount);
   return `${Math.floor(amount / 1000) / 10}萬`;
 }
 
 export function sumAmount(records) {
   return records.reduce((sum, r) => sum + r.amount, 0);
+}
+
+export const isIncome = (r) => r.categoryId === INCOME.id;
+
+/** 支出和收入分開加總：{ expense, income } */
+export function totals(items) {
+  return {
+    expense: sumAmount(items.filter((r) => !isIncome(r))),
+    income: sumAmount(items.filter(isIncome)),
+  };
 }
 
 /** 新的在前：先比日期，再比建立時間 */
@@ -43,7 +54,7 @@ export function sortNewestFirst(records) {
   );
 }
 
-/** 依日期分組：[{ date, total, records }]，新的日期在前 */
+/** 依日期分組：[{ date, records }]，新的日期在前 */
 export function groupByDate(records) {
   const groups = [];
   for (const record of sortNewestFirst(records)) {
@@ -51,7 +62,7 @@ export function groupByDate(records) {
     if (last?.date === record.date) last.records.push(record);
     else groups.push({ date: record.date, records: [record] });
   }
-  return groups.map((g) => ({ ...g, total: sumAmount(g.records) }));
+  return groups;
 }
 
 // 全形、半形、大小寫視為相同
