@@ -2,11 +2,14 @@
 
 import { openStore } from './db.js';
 import { el } from './dom.js';
+import { setupOffline } from './offline.js';
 import { budgetEditView, budgetView } from './views/budget.js';
 import { calendarView } from './views/calendar.js';
+import { categoriesView, categoryEditView } from './views/categories.js';
 import { addView, editView } from './views/entry.js';
 import { homeView } from './views/home.js';
 import { recordsView } from './views/records.js';
+import { settingsView } from './views/settings.js';
 import { subscriptionEditView, subscriptionsView } from './views/subscriptions.js';
 
 const app = document.getElementById('app');
@@ -45,6 +48,9 @@ function match(hash) {
       return param === 'edit' ? { view: budgetEditView, param: extra } : { view: budgetView, tab: '#/budget' };
     case 'subscriptions':
       return param ? { view: subscriptionEditView, param } : { view: subscriptionsView };
+    case 'settings': return { view: settingsView, tab: '#/settings' };
+    case 'categories':
+      return param ? { view: categoryEditView, param } : { view: categoriesView };
     default: return { view: homeView, tab: '#/' };
   }
 }
@@ -68,7 +74,7 @@ function showError(error) {
   app.replaceChildren(
     el('div', { class: 'page' },
       el('h1', { class: 'page-title' }, '打不開資料'),
-      el('p', {}, '你的紀錄還在。請關掉 APP，過 10 分鐘再打開一次。如果正在使用「私密瀏覽」，請改用一般模式。')
+      el('p', {}, '你的紀錄還在。請把 APP 完全關掉，再打開一次。如果正在使用「私密瀏覽」，請改用一般模式。')
     )
   );
 }
@@ -81,6 +87,7 @@ async function start() {
   } catch (error) {
     return showError(error);
   }
+  setupOffline(() => Boolean(match(location.hash).tab));
   window.addEventListener('hashchange', () => {
     if (history.state?.depth === undefined) {
       if (!replacing) depth += 1;

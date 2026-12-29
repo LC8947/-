@@ -3,8 +3,9 @@
 
 import { SUBSCRIPTION_ID } from '../categories.js';
 import { formatDate, monthOf, parseDateKey, todayKey } from '../dates.js';
-import { requestPersistence, UserError } from '../db.js';
+import { requestPersistence } from '../db.js';
 import { backButton, confirmDialog, el, segment, toast } from '../dom.js';
+import { UserError } from '../errors.js';
 import { iconTile } from '../icons.js';
 import { formatAmount, recentNotes, validateRecord } from '../records.js';
 import { findSubscription, isActive, priceIn, subscriptionLines } from '../subscriptions.js';
@@ -53,15 +54,14 @@ async function entryView(ctx, editing, startDate) {
   }
 
   function showPicker() {
+    const choices = categories.filter((c) => !c.hidden || c.id === state.categoryId);
     page.replaceChildren(
       el('header', { class: 'bar' },
         backButton(() => (state.categoryId ? showForm() : back())),
         editing ? el('h1', {}, '花在哪裡？') : kindSwitch('expense')
       ),
-      el('div', { class: 'grid' },
-        categories
-          .filter((c) => !c.hidden || c.id === state.categoryId)
-          .map((c) =>
+      el('div', { class: choices.length > 6 ? 'grid many' : 'grid' },
+        choices.map((c) =>
             el('button', {
               type: 'button',
               class: 'pick',

@@ -7,7 +7,7 @@ import { backButton, confirmDialog, el, toast } from '../dom.js';
 import { iconTile } from '../icons.js';
 import { formatAmount, recentNotes, validateRecord } from '../records.js';
 import { amountPad } from './amount-pad.js';
-import { chip, chips, dateField, textField } from './fields.js';
+import { chip, chips, dateField, switchField, textField } from './fields.js';
 
 /** 回傳收入畫面的內容。kindSwitch 是「支出／收入」切換，編輯時不顯示 */
 export function incomeForm({ store, back }, { editing, date, incomes, kindSwitch }) {
@@ -24,20 +24,16 @@ export function incomeForm({ store, back }, { editing, date, incomes, kindSwitch
   });
   const recent = recentNotes(incomes, INCOME.id);
 
-  const budgetLabel = el('span');
   const hint = el('p', { class: 'muted small' });
-  const toggle = el('input', {
-    type: 'checkbox', role: 'switch', class: 'switch', checked: state.toBudget,
-    onchange: () => {
-      state.toBudget = toggle.checked;
-      drawBudget();
-    },
+  const toggle = switchField('', state.toBudget, (on) => {
+    state.toBudget = on;
+    drawBudget();
   });
   function drawBudget() {
     const today = todayKey();
     const month = monthOf(state.date);
     const thisMonth = month === monthOf(today);
-    budgetLabel.textContent = `加進${thisMonth ? '本月' : ` ${formatMonth(month)}`}預算`;
+    toggle.label.textContent = `加進${thisMonth ? '本月' : ` ${formatMonth(month)}`}預算`;
     if (!state.toBudget) hint.textContent = '只留紀錄，每日餐費不變。';
     else if (state.date > today) hint.textContent = '到了那天才會加進預算。';
     else if (thisMonth) hint.textContent = '這筆錢可以花，每日餐費會變多。';
@@ -96,9 +92,7 @@ export function incomeForm({ store, back }, { editing, date, incomes, kindSwitch
           note.value = text;
         })))
       : '',
-    el('div', {},
-      el('label', { class: 'switch-row' }, budgetLabel, toggle),
-      hint),
+    el('div', {}, toggle.row, hint),
     pad.keypad,
     el('button', { type: 'button', class: 'button primary', onclick: save }, '儲存'),
   ];

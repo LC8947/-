@@ -47,6 +47,15 @@ export function textField({ value, placeholder, label, oninput }) {
   return input;
 }
 
+/** 一列文字加開關。回傳 { row, label, input }，label 的文字可以再改 */
+export function switchField(text, checked, onchange) {
+  const label = el('span', {}, text);
+  const input = el('input', {
+    type: 'checkbox', role: 'switch', class: 'switch', checked, onchange: () => onchange(input.checked),
+  });
+  return { row: el('label', { class: 'switch-row' }, label, input), label, input };
+}
+
 export const chips = (label, items) => el('div', { class: 'chips', role: 'group', 'aria-label': label }, items);
 
 export const chip = (text, onclick, selected = false) =>
